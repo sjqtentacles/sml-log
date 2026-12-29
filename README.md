@@ -8,7 +8,7 @@ The core is pure: a logger pairs a minimum level with a `sink : string ->
 unit`. Records below the threshold are dropped before the sink runs. Records
 render logfmt-style -- `level=info msg="started" port=8080` -- with automatic
 quoting/escaping of **both keys and values** containing spaces, quotes, `=`, or
-newlines. A logger can also bind contextual fields (`withFields`), use a custom
+control characters. A logger can also bind contextual fields (`withFields`), use a custom
 renderer such as the built-in JSON formatter (`makeWith` + `formatJson`), and
 fan out or filter output with sink combinators (`tee`, `filterSink`).
 
@@ -122,7 +122,7 @@ Reference `lib/github.com/sjqtentacles/sml-log/sml-log.mlb` from your own
 
 ## Tests
 
-29 deterministic checks: logfmt rendering (value and key quoting/escaping,
+52 deterministic checks: logfmt rendering (value and key quoting/escaping,
 fields), JSON rendering, level names/ranks, `parseLevel` round-trips, threshold
 filtering, immutable `setLevel`/`isEnabled`, `withFields` child loggers, custom
 renderers via `makeWith`, and the `tee`/`filterSink` sink combinators -- all

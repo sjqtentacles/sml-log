@@ -105,6 +105,53 @@ struct
                   Log.formatJson { level = Log.Error, msg = "a \"q\"",
                                    fields = [("k", "v"), ("n", "1")] })
 
+      val () = section "control characters in format"
+      fun line m = Log.format { level = Log.Info, msg = m, fields = [] }
+      val () = checkString "CR cannot forge a line start"
+                 ("level=info msg=\"x\\rlevel=error msg=pwned\"",
+                  line "x\rlevel=error msg=pwned")
+      val () = checkString "a lone CR is enough to quote" ("level=info msg=\"a\\rb\"", line "a\rb")
+      val () = checkString "TAB in a field value"
+                 ("level=info msg=hi k=\"x\\ty\"",
+                  Log.format { level = Log.Info, msg = "hi", fields = [("k", "x\ty")] })
+      val () = checkString "TAB in a key"
+                 ("level=info msg=hi \"x\\ty\"=v",
+                  Log.format { level = Log.Info, msg = "hi", fields = [("x\ty", "v")] })
+      val () = checkString "ESC, NUL and DEL"
+                 ("level=info msg=\"\\u001b[0m\\u0000\\u007f\"", line "\027[0m\000\127")
+      val () = checkString "newline still \\n" ("level=info msg=\"a\\nb\"", line "a\nb")
+      val () = checkString "backslash alone stays bare" ("level=info msg=C:\\x", line "C:\\x")
+
+      val () = section "formatJson control characters and UTF-8"
+      fun json name m expected =
+        checkString name
+          ("{\"level\":\"info\",\"msg\":\"" ^ expected ^ "\",\"fields\":{}}",
+           Log.formatJson { level = Log.Info, msg = m, fields = [] })
+      val () = json "0x01" "a\001b" "a\\u0001b"
+      val () = json "NUL and 0x1f" "\000\031" "\\u0000\\u001f"
+      val () = json "short escapes" "\b\f\n\r\t" "\\b\\f\\n\\r\\t"
+      val () = json "DEL needs no escape" "\127" "\127"
+      val () = json "lone 0xff" "\255" "\\ufffd"
+      val () = json "2, 3 and 4 byte sequences pass"
+                 "caf\195\169 \226\130\172 \240\159\152\128"
+                 "caf\195\169 \226\130\172 \240\159\152\128"
+      val () = json "first and last of each length"
+                 ("\194\128\223\191\224\160\128\239\191\191"
+                  ^ "\240\144\128\128\244\143\191\191")
+                 ("\194\128\223\191\224\160\128\239\191\191"
+                  ^ "\240\144\128\128\244\143\191\191")
+      val () = json "around the surrogates" "\237\159\191\238\128\128" "\237\159\191\238\128\128"
+      val () = json "overlong" "\192\128\193\191" "\\ufffd\\ufffd\\ufffd\\ufffd"
+      val () = json "overlong, 3 bytes" "\224\159\191" "\\ufffd\\ufffd\\ufffd"
+      val () = json "overlong, 4 bytes" "\240\143\191\191" "\\ufffd\\ufffd\\ufffd\\ufffd"
+      val () = json "surrogate" "\237\160\128" "\\ufffd\\ufffd\\ufffd"
+      val () = json "above U+10FFFF" "\244\144\128\128" "\\ufffd\\ufffd\\ufffd\\ufffd"
+      val () = json "truncated, then text" "\226\130x" "\\ufffd\\ufffdx"
+      val () = json "truncated at the end" "a\195" "a\\ufffd"
+      val () = checkString "keys and values too"
+                 ("{\"level\":\"info\",\"msg\":\"m\",\"fields\":{\"\\u0002\":\"\\ufffd\"}}",
+                  Log.formatJson { level = Log.Info, msg = "m", fields = [("\002", "\128")] })
+
       val () = section "makeWith custom renderer"
       val jbuf = ref ([] : string list)
       val jlog = Log.makeWith Log.formatJson Log.Info (fn s => jbuf := s :: !jbuf)
