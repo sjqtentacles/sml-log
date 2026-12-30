@@ -22,11 +22,14 @@ sig
 
   (* Render a record to a single logfmt line (no trailing newline). Both keys
      and values are quoted/escaped when they contain spaces, quotes, '=', or
-     newlines (an empty string is also quoted). *)
+     control characters (an empty string is also quoted). LF, CR and TAB are
+     written \n, \r and \t, other control characters \u00XX. *)
   val format : record -> string
 
   (* Render a record as a single-line JSON object:
-     {"level":"info","msg":"started","fields":{"port":"8080"}} *)
+     {"level":"info","msg":"started","fields":{"port":"8080"}}
+     Control characters are escaped, and each byte that is not part of
+     well-formed UTF-8 is replaced by \ufffd. *)
   val formatJson : record -> string
 
   type logger
